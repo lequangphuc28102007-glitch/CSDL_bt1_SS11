@@ -1,8 +1,6 @@
 CREATE DATABASE RikkeiClinicDB;
 USE RikkeiClinicDB;
 
--- PHẦN 1: KHỞI TẠO CẤU TRÚC BẢNG 
-
 -- 1. Bảng Bệnh nhân (Patients)
 CREATE TABLE Patients (
     patient_id INT PRIMARY KEY,
@@ -167,8 +165,15 @@ INSERT INTO Wallets (patient_id, balance, status) VALUES
 (2, 50000.00, 'Active'),     -- Test Case 3: Cháy ví (Chỉ có 50k, không đủ khám 200k)
 (3, 1000000.00, 'Inactive'); -- Test Case 2: Nhiều tiền nhưng thẻ bị khóa
 
+-- Tái hiện lỗi hệ thống
+CALL CancelAppointment(105);
+
+-- Xóa procedure cũ
+DROP PROCEDURE IF EXISTS CancelAppointment;
+
 DELIMITER $$
 
+-- Tạo lại procedure đúng logic
 CREATE PROCEDURE CancelAppointment
 (
     IN p_appointment_id INT
@@ -178,23 +183,18 @@ BEGIN
 
     SELECT COUNT(*)
     INTO v_count
-    FROM Appointment
+    FROM Appointments
     WHERE appointment_id = p_appointment_id
-    AND status <> 'Cancelled';
+    AND status = 'Pending';
 
     IF v_count = 0 THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'Appointment does not exist or already cancelled';
+        SET MESSAGE_TEXT = 'Only pending appointments can be cancelled';
     ELSE
-        UPDATE Appointment
+        UPDATE Appointments
         SET status = 'Cancelled'
         WHERE appointment_id = p_appointment_id;
     END IF;
 END $$
+
 DELIMITER ;
-
-CALL cancelappointment();
--- Lỗi xảy ra do thủ tục CancelAppointment chưa kiểm tra trạng thái hiện tại của lịch hẹn trước khi cập nhật dữ liệu.
--- Khi gọi thủ tục với một lịch hẹn đã bị hủy hoặc không tồn tại, hệ thống vẫn thực hiện thao tác UPDATE, dẫn đến dữ liệu sai logic hoặc phát sinh lỗi xử lý.
-
-DROP PROCEDURE IF EXISTS cancelappointment;
